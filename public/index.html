@@ -405,7 +405,7 @@
   </section>
 </main>
 
-<script src="/socket.io/socket.io.js"></script>
+<script src="/socket.io-client.js"></script>
 <script type="module">
 import { auth } from './firebase.js';
 import {
@@ -420,7 +420,11 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 
 const $ = (id) => document.getElementById(id);
-const socket = window.io({ autoConnect: false });
+const socket = window.io({
+  autoConnect: false,
+  path: '/api/socket-io/socket.io',
+  transports: ['websocket']
+});
 const ICE = ['If you could fly anywhere tonight, where would you go?', 'Which song is stuck in your head?',
   'Best street food ever?', 'What skill do you wish you had?', 'Last thing that made you laugh?', 'Mountains or beach?'];
 let mode = 'video', stream = null, pc = null, room = null, connected = false, active = false;
@@ -431,7 +435,7 @@ let backendReady = false;
 let pendingRegistrationName = '';
 let authSyncVersion = 0;
 let config = { iceServers: [] };
-fetch('/config').then((r) => r.json()).then((c) => (config = c));
+fetch('/api/config').then((r) => r.json()).then((c) => (config = c));
 
 async function api(path, { method = 'GET', body } = {}) {
   const user = auth.currentUser;
@@ -745,6 +749,8 @@ socket.on('connect_error', (error) => {
   if (currentUser) {
     $('signedInStatus').textContent = error.message === 'banned'
       ? 'This account is banned from chatting.'
+      : error.message === 'redis_unavailable'
+        ? 'Blink chat is not configured yet. Add the Upstash connection URL as REDIS_URL in Vercel.'
       : 'Could not connect to Blink. Check Firebase server configuration.';
     $('signedInStatus').classList.add('error');
   }
@@ -929,6 +935,10 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && active) find(); }
 
 socket.on('online', (n) => ($('online').textContent = n));
 socket.on('searching', () => add('Looking for someone…'));
+socket.on('chat:error', (message) => {
+  $('matchingStatus').textContent = message;
+  $('matchingStatus').classList.add('error');
+});
 socket.on('matched', ({ room: r, initiator, common, peer }) => {
   room = r;
   peerUser = peer;

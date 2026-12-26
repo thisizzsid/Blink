@@ -3,17 +3,28 @@ const http = require('http');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
-const { createHash } = require('crypto');
+const { createHash, randomUUID } = require('crypto');
 const { Server } = require('socket.io');
+const { createAdapter } = require('@socket.io/redis-adapter');
+const { createClient } = require('redis');
 const { applicationDefault, cert, getApps, initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { FieldValue, getFirestore } = require('firebase-admin/firestore');
-const { genderCompatible } = require('./lib/matching');
+const { compatible: isCompatibleData, sharedInterests } = require('./lib/matching');
 
 const localCredentialPath = path.join(os.homedir(), '.config', 'blink', 'firebase-service-account.json');
-const credential = fs.existsSync(localCredentialPath) && fs.statSync(localCredentialPath).size > 0
-  ? cert(localCredentialPath)
-  : applicationDefault();
+let credential;
+if (fs.existsSync(localCredentialPath) && fs.statSync(localCredentialPath).size > 0) {
+  credential = cert(localCredentialPath);
+} else if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+  try {
+    credential = cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT));
+  } catch (error) {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT must contain a valid Firebase service-account JSON object.', { cause: error });
+  }
+} else {
+  credential = applicationDefault();
+}
 
 const firebaseApp = getApps()[0] || initializeApp({
   credential,
@@ -24,15 +35,41 @@ const db = getFirestore(firebaseApp);
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 1e5 });
+const io = new Server(server, {
+  maxHttpBufferSize: 1e5,
+  path: '/api/socket-io/socket.io',
+  transports: ['websocket']
+});
 const waiting = [];
+const queueKey = 'blink:matchmaking:waiting';
+const waitingKey = (id) => `blink:matchmaking:waiting:${id}`;
+const partnerKey = (id) => `blink:matchmaking:partner:${id}`;
+const queueLockKey = 'blink:matchmaking:lock';
+const queueTtlSeconds = 3600;
+const useRedisMatchmaking = Boolean(process.env.REDIS_URL) || process.env.VERCEL === '1';
+const redis = process.env.REDIS_URL ? createClient({ url: process.env.REDIS_URL }) : null;
+const redisSubscriber = redis?.duplicate();
+let redisReady = Promise.resolve(false);
+if (redis && redisSubscriber) {
+  redis.on('error', (error) => console.error('Redis connection error:', error));
+  redisSubscriber.on('error', (error) => console.error('Redis subscriber error:', error));
+  redisReady = Promise.all([redis.connect(), redisSubscriber.connect()])
+    .then(() => {
+      io.adapter(createAdapter(redis, redisSubscriber));
+      return true;
+    })
+    .catch((error) => {
+      console.error('Could not connect to Redis:', error);
+      return false;
+    });
+}
 const userRoom = (uid) => `user:${uid}`;
 const friendshipId = (a, b) => createHash('sha256').update([a, b].sort().join(':')).digest('hex');
 
 app.use(express.json({ limit: '12kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.get('/config', (_req, res) => {
+app.get('/api/config', (_req, res) => {
   const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
   if (process.env.TURN_URL) {
     iceServers.push({ urls: process.env.TURN_URL, username: process.env.TURN_USER, credential: process.env.TURN_PASS });
@@ -315,7 +352,55 @@ app.use((error, _req, res, _next) => {
   });
 });
 
-const online = () => io.emit('online', io.engine.clientsCount);
+async function online() {
+  try {
+    const count = useRedisMatchmaking
+      ? (await ensureRedis(), (await io.fetchSockets()).length)
+      : io.engine.clientsCount;
+    io.emit('online', count);
+  } catch (error) {
+    console.error('Could not update online count:', error);
+  }
+}
+
+async function ensureRedis() {
+  if (!redis || !(await redisReady)) throw new Error('redis_unavailable');
+}
+
+async function withQueueLock(callback) {
+  await ensureRedis();
+  const token = randomUUID();
+  let acquired = false;
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    acquired = Boolean(await redis.set(queueLockKey, token, { NX: true, PX: 10000 }));
+    if (acquired) break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  if (!acquired) throw new Error('matchmaking_busy');
+
+  try {
+    return await callback(redis);
+  } finally {
+    await redis.eval(
+      'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end',
+      { keys: [queueLockKey], arguments: [token] }
+    );
+  }
+}
+
+function matchingData(socket) {
+  return {
+    id: socket.id,
+    uid: socket.data.uid,
+    displayName: socket.data.displayName,
+    gender: socket.data.gender,
+    genderPreference: socket.data.genderPreference,
+    mode: socket.data.mode,
+    interests: socket.data.interests,
+    blocked: [...socket.data.blocked],
+    anyone: socket.data.anyone
+  };
+}
 
 function dequeue(socket) {
   const index = waiting.indexOf(socket);
@@ -323,7 +408,41 @@ function dequeue(socket) {
   clearTimeout(socket.data.fallback);
 }
 
-function leave(socket) {
+async function removeFromRedisQueue(client, socket) {
+  await client.lRem(queueKey, 0, socket.id);
+  await client.del(waitingKey(socket.id));
+  clearTimeout(socket.data.fallback);
+  clearInterval(socket.data.queueHeartbeat);
+  socket.data.queued = false;
+}
+
+async function remotePartner(client, socket) {
+  const saved = await client.get(partnerKey(socket.id));
+  return saved ? JSON.parse(saved) : null;
+}
+
+async function leaveRemote(socket) {
+  await withQueueLock(async (client) => {
+    await removeFromRedisQueue(client, socket);
+    const partner = await remotePartner(client, socket);
+    socket.data.partnerId = null;
+    socket.data.room = null;
+    if (!partner) return;
+
+    await client.del(partnerKey(socket.id));
+    const other = await remotePartner(client, { id: partner.id });
+    if (other?.id === socket.id) await client.del(partnerKey(partner.id));
+    const localPartner = io.sockets.sockets.get(partner.id);
+    if (localPartner) {
+      localPartner.data.partnerId = null;
+      localPartner.data.room = null;
+    }
+    io.to(partner.id).emit('left');
+  });
+}
+
+async function leave(socket) {
+  if (useRedisMatchmaking) return leaveRemote(socket);
   dequeue(socket);
   const partner = socket.data.partner;
   if (!partner) return;
@@ -333,12 +452,11 @@ function leave(socket) {
 }
 
 function compatible(a, b) {
-  return a !== b && a.data.mode === b.data.mode &&
-    !a.data.blocked.has(b.data.uid) && !b.data.blocked.has(a.data.uid) &&
-    genderCompatible(a.data, b.data);
+  return a !== b && isCompatibleData(matchingData(a), matchingData(b));
 }
 
 const shared = (a, b) => a.data.interests.filter((interest) => b.data.interests.includes(interest));
+const sharedData = (a, b) => sharedInterests(a, b);
 
 function pair(a, b) {
   dequeue(a);
@@ -380,8 +498,139 @@ function search(socket) {
   }, 5000);
 }
 
+async function pairRemote(client, socket, other) {
+  const current = matchingData(socket);
+  const common = sharedData(current, other);
+  const room = `${socket.id}:${other.id}:${Date.now()}`;
+  const currentPartner = { id: other.id, room, uid: other.uid, displayName: other.displayName };
+  const otherPartner = { id: socket.id, room, uid: current.uid, displayName: current.displayName };
+
+  await removeFromRedisQueue(client, socket);
+  await client.lRem(queueKey, 0, other.id);
+  await client.del(waitingKey(other.id));
+  await client.set(partnerKey(socket.id), JSON.stringify(currentPartner), { EX: 86400 });
+  await client.set(partnerKey(other.id), JSON.stringify(otherPartner), { EX: 86400 });
+  socket.data.partnerId = other.id;
+  socket.data.room = room;
+  const localOther = io.sockets.sockets.get(other.id);
+  if (localOther) {
+    localOther.data.partnerId = socket.id;
+    localOther.data.room = room;
+    clearTimeout(localOther.data.fallback);
+    clearInterval(localOther.data.queueHeartbeat);
+  }
+
+  io.to(socket.id).emit('matched', {
+    room,
+    initiator: true,
+    common,
+    peer: { uid: other.uid, displayName: other.displayName }
+  });
+  io.to(other.id).emit('matched', {
+    room,
+    initiator: false,
+    common,
+    peer: { uid: current.uid, displayName: current.displayName }
+  });
+}
+
+async function searchRemote(socket, allowFallback = false, searchToken = socket.data.searchToken) {
+  if (searchToken !== socket.data.searchToken) return;
+  const queued = await withQueueLock(async (client) => {
+    if (searchToken !== socket.data.searchToken) return false;
+    if (await remotePartner(client, socket)) {
+      clearTimeout(socket.data.fallback);
+      clearInterval(socket.data.queueHeartbeat);
+      return false;
+    }
+    await removeFromRedisQueue(client, socket);
+    if (allowFallback) socket.data.anyone = true;
+    const current = matchingData(socket);
+    const ids = await client.lRange(queueKey, 0, -1);
+    const candidates = [];
+
+    for (const id of ids) {
+      if (id === socket.id) continue;
+      const saved = await client.get(waitingKey(id));
+      if (!saved) {
+        await client.lRem(queueKey, 0, id);
+        continue;
+      }
+      let candidate;
+      try {
+        candidate = JSON.parse(saved);
+      } catch (error) {
+        console.error('Invalid Redis matchmaking record:', error);
+        await client.lRem(queueKey, 0, id);
+        await client.del(waitingKey(id));
+        continue;
+      }
+      if (isCompatibleData(current, candidate)) candidates.push(candidate);
+    }
+
+    const match = candidates.find((candidate) => sharedData(current, candidate).length) ||
+      candidates.find((candidate) => current.anyone || candidate.anyone);
+    if (match) {
+      await pairRemote(client, socket, match);
+      return false;
+    }
+
+    await client.set(waitingKey(socket.id), JSON.stringify(current), { EX: queueTtlSeconds });
+    await client.rPush(queueKey, socket.id);
+    socket.data.queued = true;
+    socket.data.queueHeartbeat = setInterval(async () => {
+      try {
+        if (await redis.get(partnerKey(socket.id))) {
+          clearInterval(socket.data.queueHeartbeat);
+          return;
+        }
+        await redis.expire(waitingKey(socket.id), queueTtlSeconds);
+      } catch (error) {
+        console.error('Could not refresh matchmaking queue entry:', error);
+      }
+    }, 30000);
+    socket.data.queueHeartbeat.unref?.();
+    socket.emit('searching');
+    return true;
+  });
+
+  if (queued && !allowFallback) {
+    socket.data.fallback = setTimeout(() => {
+      if (searchToken !== socket.data.searchToken) return;
+      searchRemote(socket, true, searchToken).catch((error) => {
+        console.error('Could not continue matchmaking:', error);
+        socket.emit('chat:error', 'Matchmaking is temporarily unavailable. Please try again.');
+      });
+    }, 5000);
+  }
+}
+
+async function getPartner(socket) {
+  if (!useRedisMatchmaking) return socket.data.partner;
+  await ensureRedis();
+  return remotePartner(redis, socket);
+}
+
+async function relay(socket, event, data) {
+  try {
+    const partner = await getPartner(socket);
+    if (partner) io.to(partner.id).emit(event, data);
+  } catch (error) {
+    console.error(`Could not relay ${event}:`, error);
+    socket.emit('chat:error', 'Your message could not be sent. Please try again.');
+  }
+}
+
 io.use(async (socket, next) => {
   try {
+    if (useRedisMatchmaking) {
+      try {
+        await ensureRedis();
+      } catch (error) {
+        console.error('Socket connection requires a working Redis configuration:', error);
+        return next(new Error('redis_unavailable'));
+      }
+    }
     const token = socket.handshake.auth?.token;
     if (!token) return next(new Error('authentication_required'));
     const user = await firebaseAuth.verifyIdToken(token);
@@ -420,56 +669,78 @@ io.on('connection', (socket) => {
     if (socket.data.hits.length <= 150) next();
   });
 
-  socket.on('find', (options) => {
-    leave(socket);
+  socket.on('find', async (options) => {
+    socket.data.searchToken = (socket.data.searchToken || 0) + 1;
+    const searchToken = socket.data.searchToken;
+    try {
+      await leave(socket);
+    } catch (error) {
+      console.error('Could not leave the previous chat:', error);
+      socket.emit('chat:error', 'Could not start a new chat. Please try again.');
+      return;
+    }
     socket.data.mode = options?.mode === 'text' ? 'text' : 'video';
     socket.data.interests = (Array.isArray(options?.interests) ? options.interests : [])
       .filter((interest) => typeof interest === 'string')
       .map((interest) => interest.trim().toLowerCase().slice(0, 24))
       .filter(Boolean).slice(0, 5);
-    search(socket);
+    socket.data.anyone = !socket.data.interests.length;
+    try {
+      if (useRedisMatchmaking) await searchRemote(socket, false, searchToken);
+      else search(socket);
+    } catch (error) {
+      console.error('Matchmaking failed:', error);
+      socket.emit('chat:error', 'Matchmaking is temporarily unavailable. Please try again.');
+    }
   });
 
-  socket.on('stop', () => leave(socket));
+  socket.on('stop', () => {
+    leave(socket).catch((error) => {
+      console.error('Could not stop the chat:', error);
+      socket.emit('chat:error', 'Could not stop the chat cleanly. Please refresh the page.');
+    });
+  });
 
-  const relay = (event, data) => {
-    const partner = socket.data.partner;
-    if (partner) partner.emit(event, data);
-  };
-  socket.on('signal', (message) => {
-    if (message?.room === socket.data.room) relay('signal', message);
+  socket.on('signal', async (message) => {
+    try {
+      const partner = await getPartner(socket);
+      if (partner && message?.room === partner.room) io.to(partner.id).emit('signal', message);
+    } catch (error) {
+      console.error('Could not relay WebRTC signal:', error);
+      socket.emit('chat:error', 'The video connection could not be established. Please try again.');
+    }
   });
   socket.on('message', (text) => {
-    if (typeof text === 'string' && text.trim()) relay('message', text.slice(0, 500));
+    if (typeof text === 'string' && text.trim()) relay(socket, 'message', text.slice(0, 500));
   });
-  socket.on('typing', () => relay('typing'));
+  socket.on('typing', () => relay(socket, 'typing'));
   socket.on('reaction', (reaction) => {
-    if (['❤️', '😂', '🔥', '👏', '😮'].includes(reaction)) relay('reaction', reaction);
+    if (['❤️', '😂', '🔥', '👏', '😮'].includes(reaction)) relay(socket, 'reaction', reaction);
   });
 
   socket.on('report', async (reason, acknowledge) => {
-    const partner = socket.data.partner;
-    if (!partner) {
-      if (typeof acknowledge === 'function') acknowledge({ ok: false, error: 'There is no active chat to report.' });
-      return;
-    }
-    const text = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
-    if (text.length < 3) {
-      if (typeof acknowledge === 'function') acknowledge({ ok: false, error: 'Add a short reason for the report.' });
-      return;
-    }
     try {
+      const partner = await getPartner(socket);
+      if (!partner) {
+        if (typeof acknowledge === 'function') acknowledge({ ok: false, error: 'There is no active chat to report.' });
+        return;
+      }
+      const text = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
+      if (text.length < 3) {
+        if (typeof acknowledge === 'function') acknowledge({ ok: false, error: 'Add a short reason for the report.' });
+        return;
+      }
       await db.collection('reports').add({
         reporterUid: socket.data.uid,
-        reportedUid: partner.data.uid,
+        reportedUid: partner.uid,
         reporterName: socket.data.displayName,
-        reportedName: partner.data.displayName,
+        reportedName: partner.displayName,
         reason: text,
         status: 'open',
         createdAt: FieldValue.serverTimestamp()
       });
-      socket.data.blocked.add(partner.data.uid);
-      leave(socket);
+      socket.data.blocked.add(partner.uid);
+      await leave(socket);
       if (typeof acknowledge === 'function') acknowledge({ ok: true });
     } catch (error) {
       console.error('Could not save report:', error);
@@ -477,11 +748,19 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('disconnect', () => {
-    leave(socket);
+  socket.on('disconnect', async () => {
+    try {
+      await leave(socket);
+    } catch (error) {
+      console.error('Could not clean up disconnected socket:', error);
+    }
     online();
   });
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Blink running on http://localhost:${PORT}`));
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`Blink running on http://localhost:${PORT}`));
+}
+
+module.exports = server;
