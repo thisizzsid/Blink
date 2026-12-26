@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f7fb">
+<link rel="icon" type="image/svg+xml" href="/blinking-mascot.svg">
+<title>Blink · Admin reports</title>
+<style>
+  :root{color-scheme:light;--bg:#f6f7fb;--line:#e5e8ef;--text:#171b27;--muted:#667085;--blue:#4b63e6;--blue-dark:#384fce;--red:#a23e4b;--shadow:0 18px 50px rgba(31,42,75,.08)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100dvh;padding:24px;background:radial-gradient(ellipse at 50% -20%,#fff 0,#f6f7fb 68%);color:var(--text);font:400 15px/1.6 "Avenir Next",Avenir,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  main{width:min(860px,100%);margin:4vh auto;padding:clamp(22px,5vw,42px);border:1px solid #fff;border-radius:24px;background:rgba(255,255,255,.96);box-shadow:var(--shadow)}
+  header{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:25px}
+  .admin-title{display:flex;align-items:center;gap:12px}
+  .admin-title img{display:block;width:42px;height:46px;object-fit:contain;flex:0 0 auto}
+  h1{font-size:clamp(25px,5vw,34px);letter-spacing:-.045em;font-weight:720}
+  h2{font-size:16px;letter-spacing:-.02em}
+  p{color:var(--muted)}
+  a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}
+  a:hover{color:var(--blue-dark)}
+  button,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+  button{cursor:pointer;font-weight:600}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid rgba(75,99,230,.2);outline-offset:2px}
+  input:focus,textarea:focus{border-color:#aab7f6;box-shadow:0 0 0 3px rgba(75,99,230,.08)}
+  button:disabled{opacity:.55;cursor:default}
+  .primary{border-color:transparent;background:var(--blue);color:white;box-shadow:0 4px 10px rgba(75,99,230,.16)}
+  .primary:hover:not(:disabled){background:var(--blue-dark)}
+  .danger{border-color:#f1dadd;background:#fff6f7;color:var(--red)}
+  #login{display:grid;gap:12px;max-width:420px}
+  #login input{width:100%}
+  #status{min-height:24px;margin:10px 0;color:var(--muted);font-size:13px}
+  #status.error{color:var(--red)}
+  #reports{display:grid;gap:12px}
+  .report{display:grid;gap:11px;padding:18px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 4px 14px rgba(31,42,75,.035)}
+  .report-meta{color:var(--muted);font-size:13px}
+  .reason{white-space:pre-wrap;overflow-wrap:anywhere}
+  .report textarea{width:100%;min-height:70px;resize:vertical}
+  .actions{display:flex;justify-content:flex-end;gap:8px}
+  @media(max-width:520px){body{padding:12px}main{margin:2vh auto;border-radius:20px}header{align-items:flex-start}.admin-title img{width:36px;height:40px}.actions{flex-direction:column}.actions button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <header><div class="admin-title"><img src="/blinking-mascot.svg" alt="" width="240" height="260"><h1>Report review</h1></div><a href="/">Back to Blink</a></header>
+  <section id="login">
+    <p>Sign in with an administrator account configured on the Blink server.</p>
+    <input id="email" type="email" autocomplete="username" placeholder="Admin email">
+    <input id="password" type="password" autocomplete="current-password" placeholder="Password">
+    <div class="actions"><button id="signIn" class="primary" type="button">Sign in</button><button id="signOut" type="button" hidden>Sign out</button></div>
+  </section>
+  <p id="status" role="status" aria-live="polite">Reports contain text only; Blink does not capture video or screenshots.</p>
+  <section id="reports" aria-label="Open reports"></section>
+</main>
+<script type="module">
+import { auth } from './firebase.js';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+
+const $ = (id) => document.getElementById(id);
+function setStatus(message, error = false) {
+  $('status').textContent = message;
+  $('status').classList.toggle('error', error);
+}
+async function api(path, options = {}) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in to continue.');
+  const headers = { Authorization: `Bearer ${await user.getIdToken()}` };
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path, {
+    ...options,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body)
+  });
+  const data = response.status === 204 ? {} : await response.json();
+  if (!response.ok) throw new Error(data.error || 'Request failed.');
+  return data;
+}
+function reportCard(report) {
+  const card = document.createElement('article');
+  card.className = 'report';
+  const heading = document.createElement('h2');
+  heading.textContent = `Reported account: ${report.reportedName}`;
+  const meta = document.createElement('p');
+  meta.className = 'report-meta';
+  meta.textContent = `Reported by ${report.reporterName} · ${report.createdAt ? new Date(report.createdAt).toLocaleString() : 'time unavailable'}`;
+  const reason = document.createElement('p');
+  reason.className = 'reason';
+  reason.textContent = report.reason;
+  const note = document.createElement('textarea');
+  note.maxLength = 500;
+  note.placeholder = 'Optional admin note';
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  const dismiss = document.createElement('button');
+  dismiss.textContent = 'Dismiss report';
+  dismiss.dataset.reportId = report.id;
+  dismiss.dataset.decision = 'dismiss';
+  const ban = document.createElement('button');
+  ban.className = 'danger';
+  ban.textContent = 'Ban account';
+  ban.dataset.reportId = report.id;
+  ban.dataset.decision = 'ban';
+  actions.append(dismiss, ban);
+  card.append(heading, meta, reason, note, actions);
+  return card;
+}
+async function loadReports() {
+  $('reports').replaceChildren();
+  try {
+    const { reports } = await api('/api/admin/reports');
+    if (!reports.length) {
+      setStatus('No open reports.');
+      return;
+    }
+    $('reports').replaceChildren(...reports.map(reportCard));
+    setStatus(`${reports.length} open report${reports.length === 1 ? '' : 's'}.`);
+  } catch (error) {
+    setStatus(error.message, true);
+  }
+}
+$('signIn').onclick = async () => {
+  try {
+    await signInWithEmailAndPassword(auth, $('email').value.trim(), $('password').value);
+  } catch (error) {
+    setStatus(error.message, true);
+  }
+};
+$('signOut').onclick = () => signOut(auth);
+$('reports').onclick = async (event) => {
+  const button = event.target.closest('button[data-report-id]');
+  if (!button) return;
+  if (button.dataset.decision === 'ban' && !confirm('Ban this account from Blink?')) return;
+  const note = button.closest('.report').querySelector('textarea').value;
+  button.disabled = true;
+  try {
+    await api(`/api/admin/reports/${encodeURIComponent(button.dataset.reportId)}/review`, {
+      method: 'POST',
+      body: { decision: button.dataset.decision, note }
+    });
+    await loadReports();
+  } catch (error) {
+    button.disabled = false;
+    setStatus(error.message, true);
+  }
+};
+onAuthStateChanged(auth, async (user) => {
+  $('login').hidden = Boolean(user);
+  $('signOut').hidden = !user;
+  $('reports').replaceChildren();
+  if (user) await loadReports();
+});
+</script>
+</body>
+</html>

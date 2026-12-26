@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f7fb">
+<link rel="icon" type="image/svg+xml" href="/blinking-mascot.svg">
+<title>Blink · Privacy</title>
+<style>
+  :root{color-scheme:light;--line:#e5e8ef;--text:#171b27;--muted:#667085;--blue:#4b63e6;--blue-dark:#384fce;--shadow:0 18px 50px rgba(31,42,75,.08)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100dvh;padding:0 20px 48px;background:radial-gradient(ellipse at 50% -20%,#fff 0,#f6f7fb 68%);color:var(--text);font:400 15px/1.7 "Avenir Next",Avenir,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  header{width:min(760px,100%);margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+  a{color:var(--blue);text-underline-offset:3px}
+  a:hover{color:var(--blue-dark)}
+  .brand{display:flex;align-items:center;gap:9px;color:var(--text);font-size:19px;font-weight:720;letter-spacing:-.5px;text-decoration:none}
+  .mark{width:36px;height:39px;display:grid;place-items:center;flex:0 0 auto}
+  .mark img{display:block;width:100%;height:100%;object-fit:contain}
+  .back{font-size:13px;font-weight:600;text-decoration:none}
+  main{width:min(760px,100%);margin:22px auto 0;padding:clamp(24px,6vw,52px);border:1px solid rgba(255,255,255,.98);border-radius:24px;background:rgba(255,255,255,.96);box-shadow:var(--shadow)}
+  .eyebrow{color:var(--blue);font-size:11px;font-weight:700;letter-spacing:1.2px}
+  h1{margin-top:8px;font-size:clamp(32px,6vw,46px);line-height:1.08;letter-spacing:-.04em;font-weight:720}
+  .intro{margin-top:15px;color:var(--muted)}
+  .notice{margin:24px 0;padding:15px 17px;border:1px solid #dfe4fb;border-radius:13px;background:#f5f6ff;color:#465275;font-size:13px}
+  section{margin-top:25px}
+  h2{font-size:16px;letter-spacing:-.02em;font-weight:680}
+  p,ul{margin-top:8px;color:var(--muted)}
+  ul{padding-left:20px}
+  li+li{margin-top:6px}
+  .updated{margin-top:30px;padding-top:18px;border-top:1px solid var(--line);font-size:12px}
+  @media(max-width:520px){body{padding:0 14px 28px}header{padding:16px 2px}main{margin-top:12px;border-radius:22px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" aria-label="Blink home"><span class="mark"><img src="/blinking-mascot.svg" alt="" width="240" height="260"></span>Blink</a>
+  <a class="back" href="/">Back to Blink</a>
+</header>
+<main>
+  <p class="eyebrow">BLINK PRIVACY</p>
+  <h1>Your privacy matters.</h1>
+  <p class="intro">This notice explains what Blink processes when you use random chats, friend messaging, and account features.</p>
+
+  <aside class="notice"><strong>In short:</strong> Blink does not sell your personal data or record random video chats. Friend messages and safety reports are stored and do not automatically expire.</aside>
+
+  <section>
+    <h2>Information Blink processes</h2>
+    <ul>
+      <li><strong>Account and guest identity:</strong> Firebase Authentication manages your sign-in credentials and account email, if provided. Blink stores your account ID and display name in its profile database. Passwords are handled by Firebase Authentication and are not stored in Blink’s profile documents.</li>
+      <li><strong>Matching preferences:</strong> If you provide a gender and video match preference, they are saved with your profile and used by the server to check compatibility. Gender is not sent to your chat partner; text matching does not use these preferences.</li>
+      <li><strong>Shared interests:</strong> Interests are sent to the live matching service to find a conversation. They are held for the active connection and are not saved to your profile.</li>
+      <li><strong>Random chats:</strong> Text messages in random chats are relayed live and are not saved to Blink’s chat database. Blink does not record random video or audio chats or capture screenshots. People may still independently record their own screen or device.</li>
+      <li><strong>Friend messages:</strong> Accepted-friend messages, sender account IDs and names, and timestamps are stored in Firestore so you can return to them. They have no automatic expiry. Removing a friend removes the relationship, but does not necessarily erase its stored message documents.</li>
+      <li><strong>Safety reports:</strong> Reports include the reporter and reported account IDs and display names, the text reason, and the report time. Admin review status and notes may also be stored. Reports have no automatic expiry; Blink does not attach video or screenshots to a report.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Camera, microphone, and connection details</h2>
+    <p>Your browser asks for camera and microphone access when you start a video chat; text chat does not need those permissions. Video uses WebRTC, which may expose network connection information, including your IP address, to the other participant and to the STUN/TURN services used to establish a connection. Blink uses Firebase Authentication and Firestore for account and stored-message/report features. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google’s privacy information</a> for its services.</p>
+  </section>
+
+  <section>
+    <h2>How Blink uses and shares information</h2>
+    <p>Blink uses information to authenticate accounts, operate chat and matching, deliver friend messages, and review safety reports. Blink does not sell personal data. Profile and report information is available to authorized Blink server functions and administrators as needed to provide those features and enforce the community rules.</p>
+  </section>
+
+  <section>
+    <h2>Storage, retention, and requests</h2>
+    <p>Guest identity is managed by Firebase Authentication in your browser. Clearing browser data, changing devices, or ending a guest session may make that identity and its associated data inaccessible to you. Stored friend messages and safety reports currently have no automatic expiry.</p>
+    <p>Blink does not currently provide a self-service account deletion feature. To ask a privacy question or request access to or deletion of account data, email <a href="mailto:blinkchatsupport@gmail.com">blinkchatsupport@gmail.com</a>. Requests are handled manually; some safety records may need to be retained to review or enforce reports.</p>
+  </section>
+
+  <section>
+    <h2>Adults only and safety</h2>
+    <p>Blink is intended for people aged 18 or older. The age checkbox is a self-declaration, not an age-verification system. Review the <a href="/rules.html">community rules</a> before chatting.</p>
+  </section>
+
+  <p class="updated">Last updated December 26, 2026. This notice may change as Blink’s features or data practices change.</p>
+</main>
+</body>
+</html>
