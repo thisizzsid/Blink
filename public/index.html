@@ -33,19 +33,24 @@
   .presence{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:550}
   .presence-dot{width:7px;height:7px;border-radius:50%;background:#35b87b;box-shadow:0 0 0 3px #e1f6ed}
   #home{width:min(1080px,calc(100% - 48px));min-height:min(610px,calc(100dvh - 108px));margin:3vh auto 5vh;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:58px;animation:arrive .4s ease both}
-  .hero-showcase{grid-column:1;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,158px);align-items:center;gap:18px;min-width:0}
-  .hero{grid-column:1;grid-row:1;position:relative;min-width:0;padding:38px 0}
-  .eyebrow{display:inline-flex;align-items:center;gap:9px;margin-bottom:21px;color:var(--blue);font-size:11px;letter-spacing:1.2px;font-weight:700}
-  .eyebrow::before{content:"";width:22px;height:1px;background:currentColor}
-  h1{max-width:510px;font-size:clamp(44px,4.6vw,48px);line-height:1.04;letter-spacing:-.045em;font-weight:720}
-  h1 span{color:var(--blue)}
-  .hero-copy{max-width:390px;margin-top:20px;color:#667085;font-size:15px;line-height:1.7}
-  .hero-preview{grid-column:2;grid-row:1;justify-self:center;align-self:center;width:min(100%,158px)}
-  .hero-preview img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 14px 34px rgba(28,39,79,.16)}
-  .hero-preview figcaption{margin-top:7px;color:var(--muted);font-size:11px;text-align:center}
-  .hero-note{display:flex;align-items:center;gap:10px;margin-top:27px;color:#667085;font-size:12px}
-  .hero-note svg{width:18px;height:18px;flex:0 0 auto;color:var(--blue)}
+  .hero-showcase{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-width:0}
+  .home-hero-copy{width:100%;max-width:640px;text-align:center}
+  .home-hero-kicker{margin-bottom:8px;color:#a66d00;font-size:10px;font-weight:750;letter-spacing:1.5px;text-transform:uppercase}
+  .home-hero-copy h1{font-size:clamp(28px,2.8vw,38px);line-height:1.08;letter-spacing:-.045em;font-weight:760;color:var(--text)}
+  .home-hero-copy h1 span{display:block;color:var(--blue)}
+  .home-hero-description{margin-top:10px;color:var(--muted);font-size:14px;line-height:1.55}
+  .device-showcase{width:min(100%,760px)}
+  .device-preview{min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.8);border-radius:22px;background:#fff8e8;box-shadow:0 18px 42px rgba(67,48,24,.16)}
+  .device-preview img{display:block;width:100%;height:auto}
   .setup{grid-column:2;grid-row:1;display:grid;gap:16px;padding:28px;background:rgba(255,255,255,.94);border:1px solid rgba(255,255,255,.98);border-radius:24px;box-shadow:var(--shadow);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  .home-footer{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 24px;padding:20px 4px 4px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+  .home-footer-about{display:grid;gap:4px;max-width:600px}
+  .home-footer-about strong{color:var(--text);font-size:13px}
+  .home-footer-about p{line-height:1.5}
+  .home-footer-nav{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+  .home-footer-nav a{color:var(--blue);font-weight:650;text-decoration:none}
+  .home-footer-nav a:hover{text-decoration:underline}
+  .home-footer-copy{grid-column:1/-1;font-size:11px}
   .account-form{display:grid;gap:9px;padding:14px;border:1px solid var(--line);border-radius:15px;background:#fff}
   .account-form input{width:100%;min-width:0;background:#f9fafc}
   .account-form .row{gap:7px}
@@ -98,6 +103,7 @@
   .setup-heading h2{font-size:19px;letter-spacing:-.45px;font-weight:680}
   .setup-heading p{margin-top:3px;color:var(--muted);font-size:13px}
   .row{display:flex;gap:9px}.row>*{flex:1;min-width:0}
+  .chat-options{display:grid;gap:12px}
   .mode{display:flex;gap:4px;padding:4px;border-radius:16px;background:#f3f4f8}
   .mode button{display:flex;align-items:center;justify-content:center;gap:9px;padding:11px 9px;border:1px solid transparent;background:transparent;color:#727888;font-size:14px;font-weight:560}
   .mode button svg{width:17px;height:17px}
@@ -176,23 +182,20 @@
   @keyframes blink{0%,44%,50%,92%,100%{transform:scaleY(1)}47%,95%{transform:scaleY(.1)}}
   @media(max-width:1120px){
     #home{grid-template-columns:minmax(0,1fr);gap:28px}
-    .hero-showcase{width:min(100%,680px);grid-column:1;grid-row:1;grid-template-columns:minmax(0,1fr) minmax(140px,158px);margin:0 auto}
+    .hero-showcase{width:min(100%,760px);grid-column:1;grid-row:1;margin:0 auto}
     .setup{grid-column:1;grid-row:2;width:min(100%,680px);justify-self:center}
+    .home-footer{grid-row:3;width:min(100%,680px);justify-self:center}
   }
   @media(max-width:760px){
     header{width:calc(100% - 36px);padding-top:calc(16px + env(safe-area-inset-top))}
     .header-actions{gap:5px}.header-actions button{padding:7px 8px;font-size:11px}
     #home{width:calc(100% - 36px);min-height:0;margin:4vh auto 5vh;grid-template-columns:minmax(0,1fr);align-items:center;gap:22px}
-    .hero-showcase{width:100%;grid-template-columns:minmax(0,1fr) minmax(88px,112px);gap:12px}
-    .hero{grid-column:1;grid-row:1;padding:15px 0 0}
+    .hero-showcase{width:min(100%,520px)}
     .setup{grid-column:1;grid-row:2;width:100%}
-    .hero-preview{grid-column:2;grid-row:1;justify-self:center;align-self:center;width:min(100%,112px)}
-    .eyebrow{margin-bottom:13px;font-size:9px;letter-spacing:1px}
-    h1{max-width:none;font-size:clamp(30px,8.5vw,36px);line-height:1.04;letter-spacing:-.04em}
-    .hero-copy{margin-top:12px;font-size:13px;line-height:1.6}
-    .hero-preview img{border-radius:14px}
-    .hero-preview figcaption{font-size:9px;line-height:1.35}
-    .hero-note{margin-top:14px;gap:7px;font-size:11px}
+    .device-preview{border-radius:18px}
+    .home-footer{grid-template-columns:1fr;gap:12px}
+    .home-footer-nav{gap:14px}
+    .home-footer-copy{grid-column:1}
     .setup{gap:15px;padding:22px;border-radius:25px}
     .account-form{padding:13px}
     #chat{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(190px,44%) minmax(0,1fr);gap:10px;height:calc(100dvh - 80px);padding-left:12px;padding-right:12px}
@@ -239,19 +242,16 @@
 
 <main id="home">
   <div class="hero-showcase">
-    <section class="hero">
-      <div class="eyebrow">A NEW CONVERSATION AWAITS</div>
-      <h1>Make a little room for <span>someone new.</span></h1>
-      <p class="hero-copy">Real conversations start with a simple hello. Meet someone new, one moment at a time.</p>
-      <div class="hero-note">
-        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 8V6a4 4 0 0 1 8 0v2m-9 0h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="12" r="1" fill="currentColor"/></svg>
-        Create an account or continue as a guest.
-      </div>
-    </section>
-    <figure class="hero-preview">
-      <img src="/chat-preview.png" alt="Illustration preview of a Blink video and text conversation on a phone" width="954" height="1880" loading="lazy">
-      <figcaption>A glimpse of a Blink conversation</figcaption>
-    </figure>
+    <div class="home-hero-copy">
+      <p class="home-hero-kicker">A fresh way to meet</p>
+      <h1>The Omegle alternative is here.<span>Meet the all-new Blink.</span></h1>
+      <p class="home-hero-description">Real conversations start with a simple hello.</p>
+    </div>
+    <div class="device-showcase">
+      <figure class="device-preview laptop-preview">
+        <img src="/blink-laptop-preview.png" alt="Blink video chat on a laptop" width="1229" height="768" fetchpriority="high">
+      </figure>
+    </div>
   </div>
   <section class="setup" aria-labelledby="setup-title">
     <div class="setup-heading"><h2 id="setup-title">Start a conversation</h2><p>Choose how you would like to meet.</p></div>
@@ -313,15 +313,17 @@
       <button id="savePreferences" type="button">Save preferences</button>
       <p id="matchingStatus" role="status" aria-live="polite"></p>
     </div>
-    <div class="mode row">
-      <button id="mVideo" class="on" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="5" width="10.5" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="m13 8 4.5-2v8L13 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Video</button>
-      <button id="mText" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v8a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 3v-3.2A1.5 1.5 0 0 1 3 12.3V4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.5 7.5h7m-7 3h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Text</button>
-    </div>
-    <div>
-      <label class="field-label" for="interests">Shared interests <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
-      <div class="interest-wrap">
-        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3" stroke="currentColor" stroke-width="1.5"/><path d="m12.7 12.7 3.8 3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <input id="interests" placeholder="Music, cricket, coding…" maxlength="120">
+    <div id="chatOptions" class="chat-options" hidden>
+      <div class="mode row">
+        <button id="mVideo" class="on" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="5" width="10.5" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="m13 8 4.5-2v8L13 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Video</button>
+        <button id="mText" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v8a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 3v-3.2A1.5 1.5 0 0 1 3 12.3V4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.5 7.5h7m-7 3h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Text</button>
+      </div>
+      <div>
+        <label class="field-label" for="interests">Shared interests <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+        <div class="interest-wrap">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3" stroke="currentColor" stroke-width="1.5"/><path d="m12.7 12.7 3.8 3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <input id="interests" placeholder="Music, cricket, coding…" maxlength="120">
+        </div>
       </div>
     </div>
     <label class="consent"><input type="checkbox" id="agree"> <span>I confirm I’m 18 or older and agree to Blink’s <a href="/rules.html" target="_blank" rel="noopener noreferrer">community rules</a>.</span></label>
@@ -331,6 +333,18 @@
       <svg class="start-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
   </section>
+  <footer class="home-footer">
+    <div class="home-footer-about" id="about-us">
+      <strong>About Blink</strong>
+      <p>Blink helps people meet through one-to-one video and text conversations.</p>
+    </div>
+    <nav class="home-footer-nav" aria-label="Footer">
+      <a href="#about-us">About us</a>
+      <a href="mailto:blinkchatsupport@gmail.com?subject=Contact%20Blink">Contact us</a>
+      <a href="#accountForm">Join us</a>
+    </nav>
+    <span class="home-footer-copy">© Blink</span>
+  </footer>
 </main>
 
 <main id="chat" hidden>
@@ -529,6 +543,7 @@ async function initializeUser(user) {
   const syncVersion = ++authSyncVersion;
   currentUser = user;
   backendReady = false;
+  $('chatOptions').hidden = true;
   updateStartState();
   if (!user) {
     pendingRegistrationName = '';
@@ -562,6 +577,7 @@ async function initializeUser(user) {
     $('gender').value = profile.gender;
     $('genderPreference').value = profile.genderPreference;
     $('matchingPreferences').hidden = false;
+    $('chatOptions').hidden = false;
     backendReady = true;
     $('friendsToggle').hidden = false;
     socket.connect();
@@ -615,7 +631,6 @@ socket.auth = (callback) => {
   });
 };
 socket.on('connect', updateStartState);
-
 function videoConstraints() {
   const height = Number(selectedQuality);
   const constraints = {
@@ -709,6 +724,8 @@ $('upgradeAccount').onclick = () => {
   if (chatKind === 'friend') closeFriendChat();
   if (active) $('stop').click();
   $('accountForm').hidden = false;
+  $('matchingPreferences').hidden = true;
+  $('chatOptions').hidden = true;
   $('signedInStatus').hidden = true;
   $('displayName').value = currentUser?.displayName || '';
   setAuthStatus('Link an email and password to keep this guest identity and its friends.');
