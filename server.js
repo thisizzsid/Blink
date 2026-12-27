@@ -763,4 +763,4 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`Blink running on http://localhost:${PORT}`));
 }
 
-module.exports = server;
+module.exports = app;
