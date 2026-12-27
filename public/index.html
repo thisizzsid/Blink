@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6f7fb">
 <link rel="icon" type="image/svg+xml" href="/blinking-mascot.svg">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="dns-prefetch" href="https://www.gstatic.com">
 <title>Blink Chat · meet someone new</title>
 <style>
   :root{color-scheme:light;--bg:#f6f7fb;--surface:#fff;--line:#e5e8ef;--text:#171b27;--muted:#667085;--blue:#4b63e6;--blue-dark:#384fce;--blue-tint:#edf0ff;--shadow:0 18px 50px rgba(31,42,75,.08)}
@@ -210,6 +212,11 @@
     .chat-heading{min-height:22px}
   }
   @media(max-width:380px){.setup{padding:18px}.matching-fields{grid-template-columns:1fr}.chat-actions button{font-size:11px}.chat-actions svg{width:14px;height:14px}}
+  @media(hover:none),(pointer:coarse){
+    /* backdrop-filter forces an expensive GPU pass on every frame over live video; drop it on touch devices. */
+    .setup,.side,.tools,.tools button,.icon-button,.video-label{backdrop-filter:none;-webkit-backdrop-filter:none}
+    .setup,.side{background:#fff}
+  }
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#start .start-face,#start .start-arrow{transition:none}#start .start-eye,.privacy-eye{animation:none}.privacy-hand{transition:none}}
 </style>
 </head>
@@ -246,7 +253,7 @@
     </div>
     <div class="device-showcase">
       <figure class="device-preview laptop-preview">
-        <img src="/blink-laptop-preview.png" alt="Blink Chat video chat on a laptop" width="1229" height="768" fetchpriority="high">
+        <img src="/blink-laptop-preview.png" srcset="/blink-laptop-preview-760.png 760w, /blink-laptop-preview.png 1229w" sizes="(max-width:760px) 100vw, 760px" alt="Blink Chat video chat on a laptop" width="1229" height="768" fetchpriority="high" decoding="async">
       </figure>
     </div>
   </div>
@@ -395,7 +402,7 @@
   </section>
 </main>
 
-<script src="/socket.io-client.js"></script>
+<script src="/socket.io-client.js" defer></script>
 <script type="module">
 import { auth } from './firebase.js';
 import {
@@ -430,10 +437,20 @@ let backendReady = false;
 let pendingRegistrationName = '';
 let authSyncVersion = 0;
 let config = { iceServers: [] };
-fetch('/api/config')
-  .then(readApiResponse)
-  .then((c) => (config = c))
-  .catch((error) => console.error('Could not load app configuration:', error));
+let configPromise = null;
+// Fetched only when a video chat starts so the home page makes one fewer request.
+function loadConfig() {
+  if (!configPromise) {
+    configPromise = fetch('/api/config')
+      .then(readApiResponse)
+      .then((c) => (config = c))
+      .catch((error) => {
+        console.error('Could not load app configuration:', error);
+        return config;
+      });
+  }
+  return configPromise;
+}
 
 async function readApiResponse(response) {
   const text = await response.text();
@@ -848,6 +865,7 @@ $('refreshFriends').onclick = refreshFriends;
 
 $('start').onclick = async () => {
   if (mode === 'video') {
+    await loadConfig();
     try { stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: true }); }
     catch { return alert('Camera or microphone is not available. Allow access, or choose Text only.'); }
     $('local').srcObject = stream;

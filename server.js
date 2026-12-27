@@ -210,17 +210,21 @@ app.put('/api/profile', asyncRoute(async (req, res) => {
 
 app.get('/api/friends', asyncRoute(async (req, res) => {
   const snapshot = await db.collection('friendships').where('uids', 'array-contains', req.user.uid).get();
+  const entries = snapshot.docs.map((friendship) => {
+    const data = friendship.data();
+    return { data, otherUid: data.uids.find((uid) => uid !== req.user.uid) };
+  }).filter((entry) => entry.otherUid);
+  // Resolve every friend/requester profile in a single batched read instead of one read each.
+  const profiles = entries.length
+    ? await db.getAll(...entries.map((entry) => db.collection('users').doc(entry.otherUid)))
+    : [];
   const friends = [];
   const requests = [];
-  await Promise.all(snapshot.docs.map(async (friendship) => {
-    const data = friendship.data();
-    const otherUid = data.uids.find((uid) => uid !== req.user.uid);
-    if (!otherUid) return;
-    const profile = await db.collection('users').doc(otherUid).get();
-    const person = { uid: otherUid, displayName: displayName(profile.get('displayName')) };
-    if (data.status === 'accepted') friends.push(person);
-    else if (data.status === 'pending' && data.requestedBy !== req.user.uid) requests.push(person);
-  }));
+  entries.forEach((entry, index) => {
+    const person = { uid: entry.otherUid, displayName: displayName(profiles[index].get('displayName')) };
+    if (entry.data.status === 'accepted') friends.push(person);
+    else if (entry.data.status === 'pending' && entry.data.requestedBy !== req.user.uid) requests.push(person);
+  });
   friends.sort((a, b) => a.displayName.localeCompare(b.displayName));
   requests.sort((a, b) => a.displayName.localeCompare(b.displayName));
   res.json({ friends, requests });
@@ -313,21 +317,22 @@ app.use('/api/admin', requireAdmin);
 
 app.get('/api/admin/reports', asyncRoute(async (_req, res) => {
   const snapshot = await db.collection('reports').where('status', '==', 'open').limit(100).get();
-  const reports = await Promise.all(snapshot.docs.map(async (report) => {
+  const docs = snapshot.docs;
+  const uids = [...new Set(docs.flatMap((report) => [report.get('reporterUid'), report.get('reportedUid')]).filter(Boolean))];
+  // Resolve all referenced accounts in one batched read instead of two reads per report.
+  const profiles = uids.length ? await db.getAll(...uids.map((uid) => db.collection('users').doc(uid))) : [];
+  const names = new Map(uids.map((uid, index) => [uid, displayName(profiles[index].get('displayName'))]));
+  const reports = docs.map((report) => {
     const data = report.data();
-    const [reporter, reported] = await Promise.all([
-      db.collection('users').doc(data.reporterUid).get(),
-      db.collection('users').doc(data.reportedUid).get()
-    ]);
     return {
       id: report.id,
       reason: data.reason,
-      reporterName: displayName(reporter.get('displayName')),
-      reportedName: displayName(reported.get('displayName')),
+      reporterName: names.get(data.reporterUid) || displayName(undefined),
+      reportedName: names.get(data.reportedUid) || displayName(undefined),
       reportedUid: data.reportedUid,
       createdAt: data.createdAt?.toDate?.().toISOString() || ''
     };
-  }));
+  });
   reports.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   res.json({ reports });
 }));
@@ -382,6 +387,18 @@ async function online() {
   } catch (error) {
     console.error('Could not update online count:', error);
   }
+}
+
+let onlineThrottle = null;
+// Coalesce bursts of connect/disconnect into at most one count per second so a
+// multi-instance (Redis) deployment does not run a cluster-wide fetchSockets per socket.
+function scheduleOnline() {
+  if (onlineThrottle) return;
+  onlineThrottle = setTimeout(() => {
+    onlineThrottle = null;
+    online();
+  }, 1000);
+  onlineThrottle.unref?.();
 }
 
 async function ensureRedis() {
@@ -681,7 +698,7 @@ io.on('connection', (socket) => {
     hits: []
   };
   socket.join(userRoom(identity.uid));
-  online();
+  scheduleOnline();
 
   socket.use((_packet, next) => {
     const now = Date.now();
@@ -775,7 +792,7 @@ io.on('connection', (socket) => {
     } catch (error) {
       console.error('Could not clean up disconnected socket:', error);
     }
-    online();
+    scheduleOnline();
   });
 });
 
