@@ -3,7 +3,7 @@
   "version": 2,
   "builds": [
     {
-      "src": "api/[...route].js",
+      "src": "api/[...path].js",
       "use": "@vercel/node"
     },
     {
