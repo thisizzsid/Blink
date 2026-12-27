@@ -46,10 +46,25 @@ const waitingKey = (id) => `blink:matchmaking:waiting:${id}`;
 const partnerKey = (id) => `blink:matchmaking:partner:${id}`;
 const queueLockKey = 'blink:matchmaking:lock';
 const queueTtlSeconds = 3600;
-const useRedisMatchmaking = Boolean(process.env.REDIS_URL) || process.env.VERCEL === '1';
-const redis = process.env.REDIS_URL ? createClient({ url: process.env.REDIS_URL }) : null;
-const redisSubscriber = redis?.duplicate();
+const redisUrl = process.env.REDIS_URL?.trim();
+let redis = null;
+let redisSubscriber = null;
 let redisReady = Promise.resolve(false);
+if (redisUrl) {
+  let parsedRedisUrl;
+  try {
+    parsedRedisUrl = new URL(redisUrl);
+  } catch {
+    // Report invalid configuration without logging its potentially secret value.
+  }
+  if (!parsedRedisUrl || !['redis:', 'rediss:'].includes(parsedRedisUrl.protocol)) {
+    console.error('Invalid REDIS_URL: expected a redis:// or rediss:// connection URL. Matchmaking is unavailable.');
+  } else {
+    redis = createClient({ url: parsedRedisUrl.toString() });
+    redisSubscriber = redis.duplicate();
+  }
+}
+const useRedisMatchmaking = Boolean(redis) || process.env.VERCEL === '1';
 if (redis && redisSubscriber) {
   redis.on('error', (error) => console.error('Redis connection error:', error));
   redisSubscriber.on('error', (error) => console.error('Redis subscriber error:', error));
