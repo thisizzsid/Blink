@@ -14,11 +14,11 @@
   "routes": [
     {
       "src": "/api/socket-io/socket.io/(.*)",
-      "dest": "/api/[...route].js"
+      "dest": "/api/[...path].js"
     },
     {
       "src": "/api/(.*)",
-      "dest": "/api/[...route].js"
+      "dest": "/api/[...path].js"
     },
     {
       "src": "/(.*)",
