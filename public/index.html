@@ -48,6 +48,7 @@
   .home-footer-about{display:grid;gap:4px;max-width:600px}
   .home-footer-about strong{color:var(--text);font-size:13px}
   .home-footer-about p{line-height:1.5}
+  .home-footer-about address{font-style:normal;line-height:1.5}
   .home-footer-nav{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
   .home-footer-nav a{color:var(--blue);font-weight:650;text-decoration:none}
   .home-footer-nav a:hover{text-decoration:underline}
@@ -56,6 +57,10 @@
   .account-form input{width:100%;min-width:0;background:#f9fafc}
   .account-form .row{gap:7px}
   .account-form button{padding:9px 11px;font-size:13px}
+  .google-signin{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fff;color:#3c4043;font-weight:600}
+  .google-signin:hover:not(:disabled){background:#f8faff}
+  .google-signin svg{width:18px;height:18px;flex:none}
+  .chat-entry-controls{display:grid;gap:12px}
   .privacy-intro{display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
   .privacy-mascot{display:block;width:68px;height:68px}
   .privacy-eye{transform-box:fill-box;transform-origin:center;animation:blink 3.6s infinite}
@@ -287,6 +292,16 @@
         <button id="createAccount" class="primary" type="button">Create account</button>
       </div>
       <div class="account-divider">or</div>
+      <button id="googleSignIn" class="google-signin" type="button">
+        <svg viewBox="0 0 48 48" role="img" aria-label="Google logo">
+          <path fill="#4285F4" d="M43.611 20.083H42V20H24v8h11.303C33.654 32.728 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 5.053 29.268 3 24 3 12.409 3 3 12.409 3 24s9.409 21 21 21 21-9.409 21-21c0-1.403-.144-2.773-.389-4.083Z"/>
+          <path fill="#34A853" d="M6.306 14.691 12.877 19.51C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 5.053 29.268 3 24 3 15.982 3 9.027 7.525 6.306 14.691Z"/>
+          <path fill="#FBBC05" d="M24 45c5.166 0 9.86-1.977 13.409-5.197l-6.19-5.238C29.177 36.3 26.715 37 24 37c-5.202 0-9.615-3.266-11.283-7.856l-6.52 5.025C8.837 40.883 15.82 45 24 45Z"/>
+          <path fill="#EA4335" d="M43.611 20.083H42V20H24v8h11.303a12.02 12.02 0 0 1-4.084 6.26l6.19 5.238C41.476 35.292 45 29.999 45 24c0-1.403-.144-2.773-.389-4.083Z"/>
+        </svg>
+        Continue with Google
+      </button>
+      <div class="account-divider">or</div>
       <button id="continueGuest" type="button">Continue as guest</button>
       <p id="authStatus" role="status" aria-live="polite">Guest identity, friends, and messages stay with this browser. Link an email to keep them.</p>
     </div>
@@ -327,24 +342,27 @@
         </div>
       </div>
     </div>
-    <label class="consent"><input type="checkbox" id="agree"> <span>I confirm I’m 18 or older and agree to Blink Chat’s <a href="/rules.html" target="_blank" rel="noopener noreferrer">community rules</a>.</span></label>
-    <button id="start" class="chat-btn" disabled>
-      <span class="start-mascot" aria-hidden="true"><span class="start-face"><span class="start-eye"></span><span class="start-eye"></span></span></span>
-      <span>Start chatting</span>
-      <svg class="start-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
+    <div id="chatEntryControls" class="chat-entry-controls" hidden>
+      <label class="consent"><input type="checkbox" id="agree"> <span>I confirm I’m 18 or older and agree to Blink Chat’s <a href="/rules.html" target="_blank" rel="noopener noreferrer">community rules</a>.</span></label>
+      <button id="start" class="chat-btn" disabled>
+        <span class="start-mascot" aria-hidden="true"><span class="start-face"><span class="start-eye"></span><span class="start-eye"></span></span></span>
+        <span>Start chatting</span>
+        <svg class="start-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
   </section>
   <footer class="home-footer">
     <div class="home-footer-about" id="about-us">
       <strong>About Blink Chat</strong>
-      <p>Blink Chat helps people meet through one-to-one video and text conversations.</p>
+      <p>Blink Chat is an Omegle alternative for one-to-one video and text conversations.</p>
+      <address>Head office: Gurugram (India) 122001</address>
     </div>
     <nav class="home-footer-nav" aria-label="Footer">
       <a href="#about-us">About us</a>
       <a href="mailto:blinkchatsupport@gmail.com?subject=Contact%20Blink">Contact us</a>
-      <a href="https://docs.google.com/forms/d/e/1FAIpQLSdKctDCfi_kzejEwkI6D17frm-wI1pINDHSsJxNdpZkiHuRaQ/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer">Join us</a>
+      <a href="https://docs.google.com/forms/d/e/1FAIpQLSdKctDCfi_kzejEwkI6D17frm-wI1pINDHSsJxNdpZkiHuRaQ/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer">We’re hiring</a>
     </nav>
-    <span class="home-footer-copy">© Blink Chat</span>
+    <span class="home-footer-copy">© Blink Chat · Company by Neowise Studios (LA)</span>
   </footer>
 </main>
 
@@ -412,10 +430,13 @@ import { auth } from './firebase.js';
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
+  GoogleAuthProvider,
   linkWithCredential,
+  linkWithPopup,
   onAuthStateChanged,
   signInAnonymously,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
   updateProfile
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
@@ -500,7 +521,7 @@ async function refreshFriends() {
 async function handleAccountError(error) {
   console.error('Account action failed:', error);
   const message = error.code === 'auth/operation-not-allowed'
-    ? 'Enable Anonymous and Email/Password sign-in in the Firebase Console.'
+    ? 'Enable this sign-in provider in the Firebase Console.'
     : error.code === 'auth/email-already-in-use' || error.code === 'auth/credential-already-in-use'
       ? 'That email already has an account. Sign in to it; guest data cannot be merged into an existing account.'
       : error.message || 'Account action failed.';
@@ -511,6 +532,18 @@ async function signIn() {
       !confirm('Signing in will switch away from this guest profile. Its friends and messages will not transfer. To keep them, choose Create account instead.')) return;
   try {
     await signInWithEmailAndPassword(auth, $('accountEmail').value.trim(), $('accountPassword').value);
+  } catch (error) {
+    await handleAccountError(error);
+  }
+}
+async function signInWithGoogle() {
+  try {
+    const provider = new GoogleAuthProvider();
+    if (auth.currentUser?.isAnonymous) {
+      await linkWithPopup(auth.currentUser, provider);
+    } else {
+      await signInWithPopup(auth, provider);
+    }
   } catch (error) {
     await handleAccountError(error);
   }
@@ -549,9 +582,11 @@ async function initializeUser(user) {
   currentUser = user;
   backendReady = false;
   $('chatOptions').hidden = true;
+  $('chatEntryControls').hidden = !user;
   updateStartState();
   if (!user) {
     pendingRegistrationName = '';
+    $('agree').checked = false;
     socket.disconnect();
     $('accountForm').hidden = false;
     $('matchingPreferences').hidden = true;
@@ -722,6 +757,7 @@ startButton.addEventListener('pointerleave', () => {
   startButton.style.setProperty('--eye-y', '0px');
 });
 $('signIn').onclick = signIn;
+$('googleSignIn').onclick = signInWithGoogle;
 $('createAccount').onclick = createAccount;
 $('continueGuest').onclick = continueAsGuest;
 $('savePreferences').onclick = saveMatchingPreferences;
