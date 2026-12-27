@@ -60,7 +60,13 @@ if (redisUrl) {
   if (!parsedRedisUrl || !['redis:', 'rediss:'].includes(parsedRedisUrl.protocol)) {
     console.error('Invalid REDIS_URL: expected a redis:// or rediss:// connection URL. Matchmaking is unavailable.');
   } else {
-    redis = createClient({ url: parsedRedisUrl.toString() });
+    redis = createClient({
+      url: parsedRedisUrl.toString(),
+      socket: {
+        connectTimeout: 5000,
+        reconnectStrategy: (retries) => retries < 3 ? Math.min(500 * (retries + 1), 1500) : false
+      }
+    });
     redisSubscriber = redis.duplicate();
   }
 }
