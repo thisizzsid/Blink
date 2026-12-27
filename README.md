@@ -31,10 +31,10 @@ npm start
 
 ## Put it online
 - For a long-lived Node host (for example Render or Railway), run one instance unless `REDIS_URL` is configured; without Redis, the queue is kept in memory.
-- For Vercel, the project configuration in `vercel.json` enables Fluid Compute and routes API and WebSocket traffic through one catch-all Node function. Create an Upstash Redis database and add its Redis protocol connection URL (`rediss://...`, not the REST URL) as `REDIS_URL` in Vercel Project Settings → Environment Variables. This URL is a secret; never commit it or paste it into chat.
+- For Vercel, `vercel.json` enables Fluid Compute and routes API and WebSocket traffic through one Node function. The function exports the HTTP server (not just the Express app), allowing Socket.IO to handle the WebSocket upgrade before authenticated Express API middleware. Create an Upstash Redis database and add its Redis protocol connection URL (`rediss://...`, not the REST URL) as `REDIS_URL` in Vercel Project Settings → Environment Variables. This URL is a secret; never commit it or paste it into chat.
 - Add `FIREBASE_SERVICE_ACCOUNT` as a secret environment variable containing the Firebase Admin service-account JSON, and set `FIREBASE_PROJECT_ID` to the project ID. Do not set `GOOGLE_APPLICATION_CREDENTIALS` to a local file path on Vercel; the service-account JSON secret is used instead. Add the variables to Production and any Preview environment where chat should work, then redeploy. Configure `ADMIN_UIDS` and optional TURN variables as needed.
 - The Vercel build runs `npm run build`, which copies the Socket.IO browser client from the installed package into `public/` so the static page does not depend on the WebSocket function to load `window.io`.
-- Vercel closes WebSocket connections when the function reaches the maximum duration allowed by the project plan. Socket.IO reconnects, but users may need to start a new chat after a long session.
+- Vercel supports WebSockets on Functions with Fluid Compute, but connections can still close when a function reaches its maximum duration or during deployments. The client makes up to five reconnect attempts; after those fail, refresh the page. Active random chats may need to be started again after reconnecting.
 - Camera access needs HTTPS (localhost is the exception).
 - For users on strict or mobile networks, add a TURN server: `TURN_URL`, `TURN_USER`, `TURN_PASS`. These are sent to browsers, so use short-lived credentials in production.
 

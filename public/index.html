@@ -445,7 +445,10 @@ const $ = (id) => document.getElementById(id);
 const socket = window.io({
   autoConnect: false,
   path: '/api/socket-io/socket.io',
-  transports: ['websocket']
+  transports: ['websocket'],
+  reconnectionAttempts: 5,
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 10000
 });
 const ICE = ['If you could fly anywhere tonight, where would you go?', 'Which song is stuck in your head?',
   'Best street food ever?', 'What skill do you wish you had?', 'Last thing that made you laugh?', 'Mountains or beach?'];
@@ -806,6 +809,11 @@ socket.on('connect_error', (error) => {
         : 'Could not connect to Blink Chat. Check Firebase server configuration.';
     $('signedInStatus').classList.add('error');
   }
+});
+socket.io.on('reconnect_failed', () => {
+  if (!currentUser) return;
+  $('signedInStatus').textContent = 'Could not reconnect to Blink Chat. Refresh the page to try again.';
+  $('signedInStatus').classList.add('error');
 });
 $('cameraSelect').onchange = async () => {
   const previousCameraId = selectedCameraId;
