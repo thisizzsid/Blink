@@ -7,6 +7,8 @@
 <link rel="icon" type="image/svg+xml" href="/blinking-mascot.svg">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
+<link rel="modulepreload" href="/firebase.js">
+<link rel="preload" as="image" href="/blink-main-poster.png" fetchpriority="high">
 <title>Blink Chat · meet someone new</title>
 <style>
   :root{color-scheme:light;--bg:#f6f7fb;--surface:#fff;--line:#e5e8ef;--text:#171b27;--muted:#667085;--blue:#4b63e6;--blue-dark:#384fce;--blue-tint:#edf0ff;--shadow:0 18px 50px rgba(31,42,75,.08)}
@@ -30,38 +32,86 @@
   .header-actions{display:flex;align-items:center;gap:8px}
   .header-actions button{padding:8px 12px;font-size:12px;font-weight:600}
   .brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-size:20px;font-weight:720;letter-spacing:-.6px}
-  .brand-product{color:var(--blue);font-weight:600}
+  .brand-product{color:#a66d00;font-weight:600}
   .brand-mascot{width:38px;height:42px;display:grid;place-items:center;flex:0 0 auto}
   .brand-mascot img{display:block;width:100%;height:100%;object-fit:contain}
-  .presence{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:550}
-  .presence-dot{width:7px;height:7px;border-radius:50%;background:#35b87b;box-shadow:0 0 0 3px #e1f6ed}
-  #home{width:min(1080px,calc(100% - 48px));min-height:min(610px,calc(100dvh - 108px));margin:3vh auto 5vh;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:58px;animation:arrive .4s ease both}
+  .presence{display:flex;align-items:center;gap:8px;padding:5px 11px 5px 9px;border:1px solid #e3eddf;border-radius:999px;background:linear-gradient(135deg,#f5fff7,#fff);box-shadow:0 3px 12px rgba(39,91,56,.07);color:#647267;font-size:12px;font-weight:550;transition:box-shadow .22s ease,border-color .22s ease,transform .22s ease}
+  .presence:hover{transform:translateY(-1px);border-color:#cfe3d0;box-shadow:0 5px 15px rgba(39,91,56,.11)}
+  .presence-dot{position:relative;width:8px;height:8px;flex:0 0 auto;border-radius:50%;background:#24a765;box-shadow:0 0 0 3px #e4f5e9}
+  .presence-dot::after{position:absolute;inset:-3px;border:1px solid rgba(36,167,101,.42);border-radius:50%;content:"";animation:presencePulse 2.2s ease-out infinite}
+  .presence-count{display:grid;min-width:27px;height:24px;place-items:center;padding:0 7px;border-radius:999px;background:#e7f5eb;color:#17663d;font-size:12px;font-variant-numeric:tabular-nums;font-weight:750;line-height:1}
+  .presence-label{margin-left:-4px;color:#56685b}
+  #home{--blue:#936300;--blue-dark:#744e00;--blue-tint:#fff5d8;--shadow:0 18px 50px rgba(77,54,22,.1);width:min(1080px,calc(100% - 48px));min-height:min(610px,calc(100dvh - 108px));margin:3vh auto 5vh;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:58px;animation:arrive .4s ease both}
+  #home .primary{background:#ffc533;color:#302333;box-shadow:0 4px 10px rgba(180,126,17,.18)}
+  #home .primary:hover:not(:disabled){background:#efb521;box-shadow:0 6px 14px rgba(180,126,17,.24)}
+  #home .primary:disabled{background:#f4e3b5;color:#8f7a4d;box-shadow:none}
   .hero-showcase{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-width:0}
   .home-hero-copy{width:100%;max-width:640px;text-align:center}
   .home-hero-kicker{margin-bottom:8px;color:#a66d00;font-size:10px;font-weight:750;letter-spacing:1.5px;text-transform:uppercase}
-  .home-hero-copy h1{font-size:clamp(28px,2.8vw,38px);line-height:1.08;letter-spacing:-.045em;font-weight:760;color:var(--text)}
+  .home-hero-copy h1{font-family:Roboto,Arial,sans-serif;font-size:clamp(28px,2.8vw,38px);line-height:1.1;letter-spacing:-.025em;font-weight:700;color:var(--text)}
   .home-hero-copy h1 span{display:block;color:var(--blue)}
   .home-hero-description{margin-top:10px;color:var(--muted);font-size:14px;line-height:1.55}
-  .device-showcase{width:min(100%,760px)}
-  .device-preview{min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.8);border-radius:22px;background:#fff8e8;box-shadow:0 18px 42px rgba(67,48,24,.16)}
-  .device-preview img{display:block;width:100%;height:auto}
+  .device-showcase{width:min(100%,560px);margin-inline:auto}
+  .showcase-carousel{width:100%;min-width:0}
+  .carousel-stage{height:clamp(320px,39vw,440px);overflow:hidden;border-radius:26px}
+  .carousel-track{display:flex;height:100%;transition:transform .6s cubic-bezier(.22,.7,.25,1);will-change:transform}
+  .carousel-slide{display:grid;flex:0 0 100%;place-items:center;min-width:0;height:100%;padding:12px}
+  .carousel-slide img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 15px 20px rgba(38,25,42,.16))}
+  .carousel-controls{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px}
+  .carousel-controls button{width:36px;height:36px;display:grid;place-items:center;padding:0;border:1px solid #e8dfce;border-radius:50%;background:#fff;color:#554629;box-shadow:0 3px 10px rgba(67,48,24,.08)}
+  .carousel-controls button:hover:not(:disabled){border-color:#d4ad5b;background:#fff9eb;color:#805700}
+  .carousel-controls button svg{width:16px;height:16px}
+  .carousel-pagination{display:flex;align-items:center;gap:7px;padding:0 4px}
+  .carousel-controls .carousel-dot{width:8px;height:8px;border:0;background:#d9d3c8;box-shadow:none;transition:width .2s ease,background-color .2s ease}
+  .carousel-controls .carousel-dot[aria-pressed="true"]{width:23px;border-radius:999px;background:#a66d00}
+  .carousel-controls .carousel-dot:hover:not(:disabled){background:#c49636}
+  .carousel-controls .carousel-dot[aria-pressed="true"]:hover:not(:disabled){background:#a66d00}
+  .carousel-playback svg[hidden]{display:none}
+  .mobile-apps{grid-column:1/-1;grid-row:2;justify-self:center;width:min(100%,760px);display:grid;gap:15px;padding:18px 20px;border:1px solid #eee3ce;border-radius:20px;background:linear-gradient(135deg,#fffdf8,#fff8e9);box-shadow:0 10px 26px rgba(77,54,22,.06)}
+  .mobile-apps-heading{display:flex;align-items:center;gap:12px}
+  .mobile-apps-logo{width:42px;height:46px;flex:0 0 auto;object-fit:contain}
+  .mobile-apps-eyebrow{color:#85775d;font-size:9px;font-weight:750;letter-spacing:1.25px;text-transform:uppercase}
+  .mobile-apps-heading h2{margin-top:2px;color:var(--text);font-size:17px;line-height:1.2;letter-spacing:-.35px}
+  .mobile-app-platforms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .mobile-app-platform{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 12px;border:1px solid #eee3ce;border-radius:14px;background:rgba(255,255,255,.82)}
+  .mobile-app-platform svg{width:24px;height:24px;flex:0 0 auto}
+  .mobile-app-platform span{display:block}
+  .mobile-app-platform-name{color:#302b23;font-size:12px;font-weight:700;line-height:1.35}
+  .mobile-app-platform-status{margin-top:2px;color:#85775d;font-size:10px;font-weight:600;line-height:1.3}
   .setup{grid-column:2;grid-row:1;display:grid;gap:16px;padding:28px;background:rgba(255,255,255,.94);border:1px solid rgba(255,255,255,.98);border-radius:24px;box-shadow:var(--shadow);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
-  .home-footer{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 24px;padding:20px 4px 4px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
-  .home-footer-about{display:grid;gap:4px;max-width:600px}
-  .home-footer-about strong{color:var(--text);font-size:13px}
-  .home-footer-about p{line-height:1.5}
-  .home-footer-about address{font-style:normal;line-height:1.5}
-  .home-footer-nav{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
-  .home-footer-nav a{color:var(--blue);font-weight:650;text-decoration:none}
-  .home-footer-nav a:hover{text-decoration:underline}
-  .home-footer-copy{grid-column:1/-1;font-size:11px}
-  .account-form{display:grid;gap:9px;padding:14px;border:1px solid var(--line);border-radius:15px;background:#fff}
+  .home-footer{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px 28px;padding:24px 28px 16px;border:1px solid #eee3ce;border-radius:22px;background:linear-gradient(135deg,#fffdf8,#fff8e9);box-shadow:0 12px 30px rgba(77,54,22,.06);color:var(--muted);font-size:13px;transition:transform .36s cubic-bezier(.22,.7,.25,1),box-shadow .36s ease,border-color .36s ease}
+  .home-footer-about{display:grid;gap:8px;max-width:600px}
+  .home-footer-brand{display:flex;align-items:center;gap:10px;width:max-content;color:var(--text);text-decoration:none;font-size:18px;font-weight:750;letter-spacing:-.5px}
+  .home-footer-brand img{display:block;width:34px;height:38px;object-fit:contain;transition:transform .4s cubic-bezier(.22,.7,.25,1)}
+  .home-footer-brand span span{color:#a66d00}
+  .home-footer-about p{max-width:460px;line-height:1.55}
+  .home-footer-about address{display:flex;align-items:center;gap:8px;font-style:normal;line-height:1.5}
+  .home-footer-about address::before{content:"";width:7px;height:7px;flex:0 0 auto;border-radius:50%;background:#dfa424;box-shadow:0 0 0 3px #f8edcf}
+  .home-footer-links{display:grid;justify-items:end;gap:10px}
+  .home-footer-label{color:#85775d;font-size:10px;font-weight:750;letter-spacing:1.1px;text-transform:uppercase}
+  .home-footer-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .home-footer-nav a{padding:8px 12px;border:1px solid #eee3ce;border-radius:999px;background:rgba(255,255,255,.78);color:#705000;font-size:12px;font-weight:650;text-decoration:none;transition:background-color .28s cubic-bezier(.22,.7,.25,1),border-color .28s ease,color .28s ease,transform .28s cubic-bezier(.22,.7,.25,1),box-shadow .28s ease}
+  .home-footer-nav a:hover{transform:translateY(-2px);border-color:#dfc58e;background:#fff;color:#553b00;box-shadow:0 5px 12px rgba(95,67,16,.09)}
+  .home-footer-nav a:active{transform:translateY(0) scale(.97);box-shadow:none}
+  .home-footer-brand:focus-visible,.home-footer-nav a:focus-visible{outline:3px solid rgba(166,109,0,.25);outline-offset:3px}
+  @media(hover:hover) and (pointer:fine){
+    .home-footer:hover{transform:translateY(-2px);border-color:#e4d5b6;box-shadow:0 18px 38px rgba(77,54,22,.1)}
+    .home-footer-brand:hover img{transform:translateY(-1px) rotate(-6deg) scale(1.05)}
+  }
+  .home-footer-bottom{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;padding-top:13px;border-top:1px solid #eee7d9;color:#827c70;font-size:11px}
+  .account-form{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:15px;background:#fff}
   .account-form input{width:100%;min-width:0;background:#f9fafc}
   .account-form .row{gap:7px}
   .account-form button{padding:9px 11px;font-size:13px}
-  .google-signin{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fff;color:#3c4043;font-weight:600}
-  .google-signin:hover:not(:disabled){background:#f8faff}
-  .google-signin svg{width:18px;height:18px;flex:none}
+  .account-form .google-signin{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px 14px;background:#fff;color:#3c4043;font-size:14px;font-weight:600;border-color:#d7dbe3;box-shadow:0 2px 6px rgba(60,64,67,.08)}
+  .account-form .google-signin:hover:not(:disabled){background:#f8faff;border-color:#c9cfda}
+  .account-form .google-signin svg{width:18px;height:18px;flex:none}
+  .google-mark{display:grid;place-items:center;width:18px;height:18px;flex:none}
+  .email-auth{display:grid;gap:9px}
+  .field{display:grid;gap:6px}
+  .field>span{color:#50596a;font-size:11px;font-weight:620;letter-spacing:.1px}
+  .field .field-hint{color:var(--muted);font-weight:500;font-style:normal}
+  .account-safety{display:grid;gap:9px;margin-top:3px;padding-top:13px;border-top:1px solid var(--line)}
   .chat-entry-controls{display:grid;gap:12px}
   .privacy-intro{display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
   .privacy-mascot{display:block;width:68px;height:68px}
@@ -76,7 +126,8 @@
   .privacy-links{display:flex;align-items:center;gap:8px;margin-top:-2px;color:var(--muted);font-size:11px}
   .privacy-links a{color:var(--blue);font-weight:650;text-decoration:none}
   .privacy-links a:hover{text-decoration:underline}
-  #continueGuest{width:100%;border-style:solid;background:#fff;color:var(--blue)}
+  #continueGuest{width:100%;background:transparent;border-color:transparent;color:var(--blue);font-weight:620}
+  #continueGuest:hover:not(:disabled){background:var(--blue-tint);border-color:transparent}
   .account-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px}
   .account-divider::before,.account-divider::after{content:"";height:1px;flex:1;background:var(--line)}
   .matching-preferences{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:15px;background:#fff}
@@ -179,11 +230,13 @@
   @keyframes up{to{transform:translateY(-60vh);opacity:0}}
   @keyframes arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
   @keyframes blink{0%,44%,50%,92%,100%{transform:scaleY(1)}47%,95%{transform:scaleY(.1)}}
+  @keyframes presencePulse{0%{transform:scale(.75);opacity:.8}75%,100%{transform:scale(1.5);opacity:0}}
   @media(max-width:1120px){
     #home{grid-template-columns:minmax(0,1fr);gap:28px}
     .hero-showcase{width:min(100%,760px);grid-column:1;grid-row:1;margin:0 auto}
     .setup{grid-column:1;grid-row:2;width:min(100%,680px);justify-self:center}
-    .home-footer{grid-row:3;width:min(100%,680px);justify-self:center}
+    .mobile-apps{grid-row:3;width:min(100%,680px)}
+    .home-footer{grid-row:4;width:min(100%,680px);justify-self:center}
   }
   @media(max-width:760px){
     header{width:calc(100% - 36px);padding-top:calc(16px + env(safe-area-inset-top))}
@@ -191,10 +244,12 @@
     #home{width:calc(100% - 36px);min-height:0;margin:4vh auto 5vh;grid-template-columns:minmax(0,1fr);align-items:center;gap:22px}
     .hero-showcase{width:min(100%,520px)}
     .setup{grid-column:1;grid-row:2;width:100%}
-    .device-preview{border-radius:18px}
-    .home-footer{grid-template-columns:1fr;gap:12px}
-    .home-footer-nav{gap:14px}
-    .home-footer-copy{grid-column:1}
+    .carousel-stage{height:clamp(300px,90vw,390px);border-radius:22px}
+    .home-footer{grid-template-columns:1fr;gap:18px;padding:20px 18px 14px;border-radius:19px}
+    .home-footer-links{justify-items:start;gap:9px}
+    .home-footer-nav{gap:7px}
+    .home-footer-nav a{padding:8px 10px}
+    .home-footer-bottom{grid-column:1;flex-wrap:wrap}
     .setup{gap:15px;padding:22px;border-radius:25px}
     .account-form{padding:13px}
     #chat{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(200px,45%) minmax(0,1fr);gap:10px;height:calc(100dvh - 80px);padding-left:12px;padding-right:12px}
@@ -227,7 +282,11 @@
     <span>Blink<span class="brand-product"> Chat</span></span>
   </a>
   <div class="header-actions">
-    <div class="presence"><span class="presence-dot" aria-hidden="true"></span><span id="online">0</span> online</div>
+    <div class="presence" aria-label="Live online count">
+      <span class="presence-dot" aria-hidden="true"></span>
+      <span id="online" class="presence-count">0</span>
+      <span class="presence-label">online</span>
+    </div>
     <button id="friendsToggle" type="button" hidden>Friends</button>
     <button id="upgradeAccount" type="button" hidden>Create account</button>
     <button id="signOut" type="button" hidden>Sign out</button>
@@ -248,60 +307,100 @@
   <div class="hero-showcase">
     <div class="home-hero-copy">
       <p class="home-hero-kicker">One-to-one video &amp; text chat</p>
-      <h1>A better way to meet.<span>Find your next great conversation.</span></h1>
-      <p class="home-hero-description">Connect with someone new through thoughtful video and text chat.</p>
+      <h1>A better way to meet.<span>Your next conversation starts here.</span></h1>
+      <p class="home-hero-description">Connect with someone new through live video and text chat.</p>
     </div>
     <div class="device-showcase">
-      <figure class="device-preview laptop-preview">
-        <img src="/blink-laptop-preview.png" srcset="/blink-laptop-preview-760.png 760w, /blink-laptop-preview.png 1229w" sizes="(max-width:760px) 100vw, 760px" alt="Blink Chat video chat on a laptop" width="1229" height="768" fetchpriority="high" decoding="async">
-      </figure>
+      <section class="showcase-carousel" role="region" aria-roledescription="carousel" aria-label="Blink Chat previews">
+        <div class="carousel-stage" aria-live="off">
+          <div class="carousel-track" id="carouselTrack">
+            <figure class="carousel-slide" role="group" aria-roledescription="slide" aria-label="1 of 3: Brand poster">
+              <img src="/blink-main-poster.png" alt="Blink Chat: One tap. A new face. Live video chat with people you have not met yet." width="768" height="960" loading="eager" fetchpriority="high" decoding="async">
+            </figure>
+            <figure class="carousel-slide" role="group" aria-roledescription="slide" aria-label="2 of 3: Phone preview" aria-hidden="true">
+              <img src="/blink-phone-preview.png" alt="Blink Chat running on a phone, showing a video conversation and chat controls." width="768" height="1513" loading="lazy" fetchpriority="low" decoding="async">
+            </figure>
+            <figure class="carousel-slide" role="group" aria-roledescription="slide" aria-label="3 of 3: Laptop preview" aria-hidden="true">
+              <img src="/blink-laptop-preview.png" srcset="/blink-laptop-preview-760.png 760w, /blink-laptop-preview.png 1229w" sizes="(max-width:760px) 100vw, 560px" alt="Blink Chat video conversation displayed on a laptop." width="1229" height="768" loading="lazy" fetchpriority="low" decoding="async">
+            </figure>
+          </div>
+        </div>
+        <div class="carousel-controls" role="group" aria-label="Carousel controls">
+          <button id="carouselPrevious" type="button" aria-label="Previous slide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <div class="carousel-pagination" aria-label="Choose a slide">
+            <button class="carousel-dot" type="button" aria-label="Show slide 1: Brand poster" aria-pressed="true"></button>
+            <button class="carousel-dot" type="button" aria-label="Show slide 2: Phone preview" aria-pressed="false"></button>
+            <button class="carousel-dot" type="button" aria-label="Show slide 3: Laptop preview" aria-pressed="false"></button>
+          </div>
+          <button id="carouselNext" type="button" aria-label="Next slide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button id="carouselPlayback" class="carousel-playback" type="button" aria-label="Pause slideshow">
+            <svg class="pause-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM15 5h4v14h-4z"/></svg>
+            <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="m8 5 12 7-12 7z"/></svg>
+          </button>
+        </div>
+      </section>
     </div>
   </div>
   <section class="setup" aria-labelledby="setup-title">
     <div class="setup-heading"><h2 id="setup-title">Start a conversation</h2><p>Choose how you would like to meet.</p></div>
     <div id="accountForm" class="account-form">
-      <div id="privacyMascot" class="privacy-intro">
-        <svg class="privacy-mascot" viewBox="0 0 140 140" role="img" aria-label="Blink Chat privacy mascot wearing a safety cap">
-          <circle cx="70" cy="80" r="50" fill="#e8f0fe"/>
-          <path d="M30 48Q34 14 70 14t40 34Z" fill="#1a73e8"/>
-          <rect x="26" y="44" width="88" height="11" rx="5.5" fill="#174ea6"/>
-          <path d="m70 21 10 4v7q-2 8-10 11-8-3-10-11v-7z" fill="#fbbc04"/>
-          <ellipse class="privacy-eye" cx="52" cy="76" rx="7" ry="10" fill="#202124"/>
-          <ellipse class="privacy-eye" cx="88" cy="76" rx="7" ry="10" fill="#202124"/>
-          <circle cx="40" cy="94" r="6" fill="#f6aea9"/>
-          <circle cx="100" cy="94" r="6" fill="#f6aea9"/>
-          <path d="M59 98q11 10 22 0" fill="none" stroke="#202124" stroke-width="4" stroke-linecap="round"/>
-          <g class="privacy-hand"><circle cx="50" cy="77" r="17" fill="#8ab4f8"/><circle cx="90" cy="77" r="17" fill="#8ab4f8"/></g>
-        </svg>
-        <div><h3>Your privacy matters</h3><p>I look away while you type your password.</p></div>
-      </div>
-      <ul class="privacy-points" aria-label="Privacy highlights">
-        <li>Your password is handled by Firebase Authentication, not stored in Blink Chat’s profile database.</li>
-        <li>Blink Chat does not sell your personal data.</li>
-        <li>Blink Chat does not record random video chats.</li>
-      </ul>
-      <div class="privacy-links"><a href="/privacy.html">Privacy policy</a><span aria-hidden="true">·</span><a href="/rules.html">Safety &amp; community rules</a></div>
-      <span class="field-label">Sign in, create an account, or continue as a guest</span>
-      <input id="displayName" placeholder="Display name (for new accounts)" maxlength="32" autocomplete="nickname">
-      <input id="accountEmail" type="email" placeholder="Email address" autocomplete="email">
-      <input id="accountPassword" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
-      <div class="row">
-        <button id="signIn" type="button">Sign in</button>
-        <button id="createAccount" class="primary" type="button">Create account</button>
-      </div>
-      <div class="account-divider">or</div>
       <button id="googleSignIn" class="google-signin" type="button">
-        <svg viewBox="0 0 48 48" role="img" aria-label="Google logo">
-          <path fill="#4285F4" d="M43.611 20.083H42V20H24v8h11.303C33.654 32.728 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 5.053 29.268 3 24 3 12.409 3 3 12.409 3 24s9.409 21 21 21 21-9.409 21-21c0-1.403-.144-2.773-.389-4.083Z"/>
-          <path fill="#34A853" d="M6.306 14.691 12.877 19.51C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 5.053 29.268 3 24 3 15.982 3 9.027 7.525 6.306 14.691Z"/>
-          <path fill="#FBBC05" d="M24 45c5.166 0 9.86-1.977 13.409-5.197l-6.19-5.238C29.177 36.3 26.715 37 24 37c-5.202 0-9.615-3.266-11.283-7.856l-6.52 5.025C8.837 40.883 15.82 45 24 45Z"/>
-          <path fill="#EA4335" d="M43.611 20.083H42V20H24v8h11.303a12.02 12.02 0 0 1-4.084 6.26l6.19 5.238C41.476 35.292 45 29.999 45 24c0-1.403-.144-2.773-.389-4.083Z"/>
-        </svg>
-        Continue with Google
+        <span class="google-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="18" height="18" focusable="false">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+        </span>
+        <span>Continue with Google</span>
       </button>
       <div class="account-divider">or</div>
-      <button id="continueGuest" type="button">Continue as guest</button>
+      <div class="email-auth">
+        <label class="field" for="accountEmail"><span>Email address</span>
+          <input id="accountEmail" type="email" placeholder="you@example.com" autocomplete="email">
+        </label>
+        <label class="field" for="accountPassword"><span>Password</span>
+          <input id="accountPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password">
+        </label>
+        <label class="field" for="displayName"><span>Display name <em class="field-hint">for new accounts</em></span>
+          <input id="displayName" placeholder="How others will see you" maxlength="32" autocomplete="nickname">
+        </label>
+        <div class="row">
+          <button id="signIn" type="button">Sign in</button>
+          <button id="createAccount" class="primary" type="button">Create account</button>
+        </div>
+      </div>
+      <div class="account-divider">or</div>
+      <button id="continueGuest" class="guest-signin" type="button">Continue as guest</button>
       <p id="authStatus" role="status" aria-live="polite">Guest identity, friends, and messages stay with this browser. Link an email to keep them.</p>
+      <div class="account-safety">
+        <div id="privacyMascot" class="privacy-intro">
+          <svg class="privacy-mascot" viewBox="0 0 140 140" role="img" aria-label="Blink Chat privacy mascot wearing a safety cap">
+            <circle cx="70" cy="80" r="50" fill="#e8f0fe"/>
+            <path d="M30 48Q34 14 70 14t40 34Z" fill="#1a73e8"/>
+            <rect x="26" y="44" width="88" height="11" rx="5.5" fill="#174ea6"/>
+            <path d="m70 21 10 4v7q-2 8-10 11-8-3-10-11v-7z" fill="#fbbc04"/>
+            <ellipse class="privacy-eye" cx="52" cy="76" rx="7" ry="10" fill="#202124"/>
+            <ellipse class="privacy-eye" cx="88" cy="76" rx="7" ry="10" fill="#202124"/>
+            <circle cx="40" cy="94" r="6" fill="#f6aea9"/>
+            <circle cx="100" cy="94" r="6" fill="#f6aea9"/>
+            <path d="M59 98q11 10 22 0" fill="none" stroke="#202124" stroke-width="4" stroke-linecap="round"/>
+            <g class="privacy-hand"><circle cx="50" cy="77" r="17" fill="#8ab4f8"/><circle cx="90" cy="77" r="17" fill="#8ab4f8"/></g>
+          </svg>
+          <div><h3>Your privacy matters</h3><p>I look away while you type your password.</p></div>
+        </div>
+        <ul class="privacy-points" aria-label="Privacy highlights">
+          <li>Your password is handled by Firebase Authentication, not stored in Blink Chat’s profile database.</li>
+          <li>Blink Chat does not sell your personal data.</li>
+          <li>Blink Chat does not record random video chats.</li>
+        </ul>
+        <div class="privacy-links"><a href="/privacy.html">Privacy policy</a><span aria-hidden="true">·</span><a href="/rules.html">Safety &amp; community rules</a></div>
+      </div>
     </div>
     <p id="signedInStatus" role="status" aria-live="polite" hidden></p>
     <div id="matchingPreferences" class="matching-preferences" hidden>
@@ -349,18 +448,47 @@
       </button>
     </div>
   </section>
+  <section class="mobile-apps" aria-labelledby="mobile-apps-title">
+    <div class="mobile-apps-heading">
+      <img class="mobile-apps-logo" src="/blinking-mascot.svg" alt="" width="42" height="46" loading="lazy">
+      <div>
+        <p class="mobile-apps-eyebrow">Blink Chat for mobile</p>
+        <h2 id="mobile-apps-title">Coming soon</h2>
+      </div>
+    </div>
+    <div class="mobile-app-platforms" aria-label="Mobile apps coming soon">
+      <div class="mobile-app-platform">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.61-2.2.43-3.06-.35C2.6 15.05 3.24 6.94 8.84 6.64c1.36.07 2.3.75 3.08.81 1.17-.24 2.29-.94 3.54-.85 1.5.12 2.62.72 3.36 1.8-3.1 1.85-2.36 5.92.48 7.05-.57 1.5-1.3 2.98-2.25 4.1zM11.9 6.58c-.15-2.23 1.66-4.07 3.73-4.25.28 2.57-2.33 4.5-3.73 4.25z"/></svg>
+        <div><span class="mobile-app-platform-name">iOS app</span><span class="mobile-app-platform-status">Coming soon</span></div>
+      </div>
+      <div class="mobile-app-platform">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#34a853" d="M2.7 2.2 13.4 12 2.7 21.8c-.4-.4-.7-1-.7-1.7V3.9c0-.7.3-1.3.7-1.7z"/><path fill="#4285f4" d="m14.7 13.2 3.1 2.8-12.4 7c-.8.4-1.6.2-2.1-.2z"/><path fill="#fbbc04" d="m14.7 10.8-11.4-9c.5-.4 1.3-.6 2.1-.2l12.4 7z"/><path fill="#ea4335" d="m19 9.6 2.2 1.2c1 .6 1 1.8 0 2.4L19 14.4 15.6 12z"/></svg>
+        <div><span class="mobile-app-platform-name">Google Play</span><span class="mobile-app-platform-status">Coming soon</span></div>
+      </div>
+    </div>
+  </section>
   <footer class="home-footer">
     <div class="home-footer-about" id="about-us">
-      <strong>About Blink Chat</strong>
+      <a class="home-footer-brand" href="/" aria-label="Blink Chat home">
+        <img src="/blinking-mascot.svg" alt="" width="34" height="38" loading="lazy">
+        <span>Blink <span>Chat</span></span>
+      </a>
       <p>Blink Chat is an Omegle alternative for one-to-one video and text conversations.</p>
+      <a href="https://x.com/Blinkchatfree" target="_blank" rel="noopener noreferrer">@Blinkchatfree on X</a>
       <address>Head office: Gurugram (India) 122001</address>
     </div>
-    <nav class="home-footer-nav" aria-label="Footer">
-      <a href="#about-us">About us</a>
-      <a href="mailto:blinkchatsupport@gmail.com?subject=Contact%20Blink">Contact us</a>
-      <a href="https://docs.google.com/forms/d/e/1FAIpQLSdKctDCfi_kzejEwkI6D17frm-wI1pINDHSsJxNdpZkiHuRaQ/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer">We’re hiring</a>
-    </nav>
-    <span class="home-footer-copy">© Blink Chat · Company by Neowise Studios (LA)</span>
+    <div class="home-footer-links">
+      <span class="home-footer-label">Explore</span>
+      <nav class="home-footer-nav" aria-label="Footer">
+        <a href="#about-us">About us</a>
+        <a href="mailto:blinkchatsupport@gmail.com?subject=Contact%20Blink">Contact us</a>
+        <a href="https://docs.google.com/forms/d/e/1FAIpQLSdKctDCfi_kzejEwkI6D17frm-wI1pINDHSsJxNdpZkiHuRaQ/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer">We’re hiring</a>
+      </nav>
+    </div>
+    <div class="home-footer-bottom">
+      <span>© Blink Chat</span>
+      <span>Company by Neowise Studios (LA)</span>
+    </div>
   </footer>
 </main>
 
@@ -402,6 +530,85 @@
   </section>
 </main>
 
+<script>
+(() => {
+  const carousel = document.querySelector('.showcase-carousel');
+  const track = document.getElementById('carouselTrack');
+  const slides = [...carousel.querySelectorAll('.carousel-slide')];
+  const dots = [...carousel.querySelectorAll('.carousel-dot')];
+  const playback = document.getElementById('carouselPlayback');
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let activeIndex = 0;
+  let pageLoaded = document.readyState === 'complete';
+  let autoplayEnabled = !motionPreference.matches;
+  let pointerInside = false;
+  let autoplayTimer;
+
+  function showSlide(index) {
+    activeIndex = (index + slides.length) % slides.length;
+    track.style.transform = `translateX(-${activeIndex * 100}%)`;
+    slides.forEach((slide, slideIndex) => {
+      slide.setAttribute('aria-hidden', String(slideIndex !== activeIndex));
+      dots[slideIndex].setAttribute('aria-pressed', String(slideIndex === activeIndex));
+    });
+  }
+
+  function updateAutoplay() {
+    clearInterval(autoplayTimer);
+    playback.setAttribute('aria-label', autoplayEnabled ? 'Pause slideshow' : 'Play slideshow');
+    playback.querySelector('.pause-icon').hidden = !autoplayEnabled;
+    playback.querySelector('.play-icon').hidden = autoplayEnabled;
+    if (autoplayEnabled && pageLoaded && !pointerInside && !document.hidden) {
+      autoplayTimer = setInterval(() => showSlide(activeIndex + 1), 1000);
+    }
+  }
+
+  carousel.querySelector('#carouselPrevious').addEventListener('click', () => {
+    showSlide(activeIndex - 1);
+    updateAutoplay();
+  });
+  carousel.querySelector('#carouselNext').addEventListener('click', () => {
+    showSlide(activeIndex + 1);
+    updateAutoplay();
+  });
+  dots.forEach((dot, index) => {
+    dot.addEventListener('click', () => {
+      showSlide(index);
+      updateAutoplay();
+    });
+  });
+  playback.addEventListener('click', () => {
+    autoplayEnabled = !autoplayEnabled;
+    updateAutoplay();
+  });
+  carousel.addEventListener('mouseenter', () => {
+    pointerInside = true;
+    updateAutoplay();
+  });
+  carousel.addEventListener('mouseleave', () => {
+    pointerInside = false;
+    updateAutoplay();
+  });
+  carousel.addEventListener('focusin', () => {
+    autoplayEnabled = false;
+    updateAutoplay();
+  });
+  document.addEventListener('visibilitychange', updateAutoplay);
+  motionPreference.addEventListener('change', (event) => {
+    if (event.matches) autoplayEnabled = false;
+    updateAutoplay();
+  });
+  if (!pageLoaded) {
+    window.addEventListener('load', () => {
+      pageLoaded = true;
+      updateAutoplay();
+    }, { once: true });
+  }
+
+  showSlide(0);
+  updateAutoplay();
+})();
+</script>
 <script src="/socket.io-client.js" defer></script>
 <script type="module">
 import { auth } from './firebase.js';
@@ -865,8 +1072,13 @@ $('refreshFriends').onclick = refreshFriends;
 
 $('start').onclick = async () => {
   if (mode === 'video') {
-    await loadConfig();
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: true }); }
+    try {
+      const [, mediaStream] = await Promise.all([
+        loadConfig(),
+        navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: true })
+      ]);
+      stream = mediaStream;
+    }
     catch { return alert('Camera or microphone is not available. Allow access, or choose Text only.'); }
     $('local').srcObject = stream;
   }

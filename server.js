@@ -46,6 +46,7 @@ const waitingKey = (id) => `blink:matchmaking:waiting:${id}`;
 const partnerKey = (id) => `blink:matchmaking:partner:${id}`;
 const queueLockKey = 'blink:matchmaking:lock';
 const queueTtlSeconds = 3600;
+const matchFallbackDelayMs = 1500;
 const redisUrl = process.env.REDIS_URL?.trim();
 let redis = null;
 let redisSubscriber = null;
@@ -533,7 +534,7 @@ function search(socket) {
     const other = waiting.find((candidate) =>
       compatible(socket, candidate) && (candidate.data.anyone || shared(socket, candidate).length));
     if (other) pair(socket, other);
-  }, 5000);
+  }, matchFallbackDelayMs);
 }
 
 async function pairRemote(client, socket, other) {
@@ -585,13 +586,16 @@ async function searchRemote(socket, allowFallback = false, searchToken = socket.
     if (allowFallback) socket.data.anyone = true;
     const current = matchingData(socket);
     const ids = await client.lRange(queueKey, 0, -1);
+    const records = ids.length ? await client.mGet(ids.map(waitingKey)) : [];
     const candidates = [];
+    const staleIds = [];
 
-    for (const id of ids) {
+    for (let index = 0; index < ids.length; index += 1) {
+      const id = ids[index];
       if (id === socket.id) continue;
-      const saved = await client.get(waitingKey(id));
+      const saved = records[index];
       if (!saved) {
-        await client.lRem(queueKey, 0, id);
+        staleIds.push(id);
         continue;
       }
       let candidate;
@@ -599,11 +603,16 @@ async function searchRemote(socket, allowFallback = false, searchToken = socket.
         candidate = JSON.parse(saved);
       } catch (error) {
         console.error('Invalid Redis matchmaking record:', error);
-        await client.lRem(queueKey, 0, id);
-        await client.del(waitingKey(id));
+        staleIds.push(id);
         continue;
       }
       if (isCompatibleData(current, candidate)) candidates.push(candidate);
+    }
+    if (staleIds.length) {
+      await Promise.all(staleIds.map(async (id) => {
+        await client.lRem(queueKey, 0, id);
+        await client.del(waitingKey(id));
+      }));
     }
 
     const match = candidates.find((candidate) => sharedData(current, candidate).length) ||
@@ -639,12 +648,17 @@ async function searchRemote(socket, allowFallback = false, searchToken = socket.
         console.error('Could not continue matchmaking:', error);
         socket.emit('chat:error', 'Matchmaking is temporarily unavailable. Please try again.');
       });
-    }, 5000);
+    }, matchFallbackDelayMs);
   }
 }
 
 async function getPartner(socket) {
   if (!useRedisMatchmaking) return socket.data.partner;
+  const localPartner = io.sockets.sockets.get(socket.data.partnerId);
+  if (localPartner && localPartner.data.partnerId === socket.id &&
+      localPartner.data.room === socket.data.room) {
+    return { id: localPartner.id, room: socket.data.room };
+  }
   await ensureRedis();
   return remotePartner(redis, socket);
 }
