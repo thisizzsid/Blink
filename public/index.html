@@ -389,7 +389,7 @@
     .side{padding:13px}
     .chat-actions button{font-size:12px}
   }
-  @media(max-width:700px){
+  @media(max-width:760px){
     body:has(#chat:not([hidden]))>header{width:calc(100% - 28px);padding-top:calc(8px + env(safe-area-inset-top))}
     #chat{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(190px,42%) minmax(0,1fr);gap:9px;height:calc(100dvh - 58px);padding:4px 10px max(10px,env(safe-area-inset-bottom))}
     #chat.textmode{grid-template-rows:48px minmax(0,1fr)}
@@ -399,7 +399,8 @@
     .call-title h2{font-size:13px}
     .call-eyebrow{font-size:8px}
     .call-status{padding:7px 9px;font-size:10px}
-    .videos{grid-column:1;grid-row:2;border-radius:19px}
+    .videos{display:block;grid-column:1;grid-row:2;border-radius:19px}
+    .remote-tile{position:absolute;inset:0}
     .side{grid-column:1;grid-row:3;gap:8px;padding:10px;border-radius:18px}
     #chat.textmode .side{grid-row:2}
     .video-tile{border-radius:17px}
